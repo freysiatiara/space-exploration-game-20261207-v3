@@ -3,6 +3,7 @@
 // its headlight, and the expedition HUD.
 import { VIEW, WORLD, PALETTE, EXPEDITION, CYCLE } from './config.js';
 import { cycleIsDay, cycleIsStorm } from './cycle.js';
+import { drawCodexPanel } from './codex.js';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -215,7 +216,8 @@ function drawSiteGlyph(ctx, site, x, y, now) {
   }
 }
 
-function drawSites(ctx, terrain, cam, now) {
+function drawSites(ctx, terrain, cam, now, settings) {
+  const showLabels = !settings || settings.siteLabels !== false;
   for (const site of terrain.sites) {
     const x = site.x - cam.x;
     const y = site.y - cam.y;
@@ -226,13 +228,15 @@ function drawSites(ctx, terrain, cam, now) {
       ctx.beginPath();
       ctx.arc(x, y, 10, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = PALETTE.hudInk;
-      ctx.font = 'bold 13px monospace';
-      ctx.textAlign = 'center';
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
-      ctx.lineWidth = 3;
-      ctx.strokeText(`✓ ${site.name}`, x, y - 22);
-      ctx.fillText(`✓ ${site.name}`, x, y - 22);
+      if (showLabels) {
+        ctx.fillStyle = PALETTE.hudInk;
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(`✓ ${site.name}`, x, y - 22);
+        ctx.fillText(`✓ ${site.name}`, x, y - 22);
+      }
       continue;
     }
     ctx.strokeStyle = PALETTE.cyan;
@@ -245,17 +249,19 @@ function drawSites(ctx, terrain, cam, now) {
     ctx.arc(x, y, 34 * pulse, 0, Math.PI * 2);
     ctx.fill();
     drawSiteGlyph(ctx, site, x, y, now);
-    ctx.fillStyle = PALETTE.hudInk;
-    ctx.font = 'bold 14px monospace';
-    ctx.textAlign = 'center';
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-    ctx.lineWidth = 4;
-    ctx.strokeText(site.name, x, y - 44);
-    ctx.fillText(site.name, x, y - 44);
-    ctx.fillStyle = PALETTE.amber;
-    ctx.font = 'bold 12px monospace';
-    ctx.strokeText(`${site.science} science`, x, y + 52);
-    ctx.fillText(`${site.science} science`, x, y + 52);
+    if (showLabels) {
+      ctx.fillStyle = PALETTE.hudInk;
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.lineWidth = 4;
+      ctx.strokeText(site.name, x, y - 44);
+      ctx.fillText(site.name, x, y - 44);
+      ctx.fillStyle = PALETTE.amber;
+      ctx.font = 'bold 12px monospace';
+      ctx.strokeText(`${site.science} science`, x, y + 52);
+      ctx.fillText(`${site.science} science`, x, y + 52);
+    }
     if (site.drill > 0) {
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
       ctx.lineWidth = 9;
@@ -499,6 +505,7 @@ function drawTitle(ctx, state) {
   ctx.font = 'bold 18px monospace';
   ctx.fillText('WASD / arrows drive · E drill beside a site · SPACE brake', VIEW.width / 2, 410);
   ctx.fillText('Daylight recharges the battery · dust storms slow you down', VIEW.width / 2, 438);
+  ctx.fillText('C opens the field codex · M toggles sound', VIEW.width / 2, 466);
   ctx.fillStyle = PALETTE.hudInk;
   ctx.font = 'bold 20px monospace';
   ctx.fillText(state.anyKey ? 'Starting…' : 'Press any key to roll out', VIEW.width / 2, 510);
@@ -555,7 +562,7 @@ export function makeRenderer(canvas) {
       }
       drawTerrain(ctx, state.terrain, cam);
       drawLander(ctx, state.terrain, cam);
-      drawSites(ctx, state.terrain, cam, now);
+      drawSites(ctx, state.terrain, cam, now, state.settings);
       if (!cycleIsDay(state.cycle)) {
         ctx.fillStyle = PALETTE.night;
         ctx.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -597,9 +604,11 @@ export function makeRenderer(canvas) {
       if (state.phase === 'end') {
         drawHud(ctx, state);
         drawEnd(ctx, state);
+        if (state.codexOpen) drawCodexPanel(ctx, state.codex);
         return;
       }
       drawHud(ctx, state);
+      if (state.codexOpen) drawCodexPanel(ctx, state.codex);
     },
   };
 }

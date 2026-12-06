@@ -11,6 +11,8 @@ import { makeCycle, cycleIsDay, cycleIsStorm, cycleClock, updateCycle } from './
 import { makeAudio } from './audio.js';
 import { makeRenderer } from './render.js';
 import { applyShot } from './shots.js';
+import { makeCodex, recordDiscovery } from './codex.js';
+import { loadSettings, toggleSetting } from './settings.js';
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
@@ -24,6 +26,10 @@ const terrain = makeTerrain(random);
 const rover = makeRover(terrain.lander.x + 90, terrain.lander.y + 60);
 const cycle = makeCycle(random);
 const log = makeLog(40);
+const codex = makeCodex();
+const store = (typeof localStorage !== 'undefined') ? localStorage : null;
+const settings = loadSettings(store);
+audio.setMuted(!settings.sound);
 const renderer = makeRenderer(canvas);
 
 const state = {
@@ -32,6 +38,9 @@ const state = {
   cycle,
   log,
   input,
+  codex,
+  settings,
+  codexOpen: false,
   phase: 'title',
   oxygen: EXPEDITION.oxygenSeconds,
   oxygenMax: EXPEDITION.oxygenSeconds,
@@ -51,6 +60,7 @@ const state = {
 };
 
 function setBanner(text, ms) {
+  if (settings && settings.bannerHints === false) return;
   state.banner = text;
   state.bannerUntil = performance.now() + (ms || 3500);
 }
@@ -119,6 +129,7 @@ function update(dt) {
       log.add(`Surveyed ${done.name} — ${done.science} science`);
       setBanner(`DISCOVERY — ${done.name.toUpperCase()}`, 3500);
       audio.discovery();
+      recordDiscovery(codex, done.name, done.science);
     }
   } else if (site) {
     site.drill = 0;
@@ -157,6 +168,15 @@ function frame(now) {
 
 window.addEventListener('keydown', (event) => {
   if (event.code === 'KeyR' && state.phase !== 'title') location.reload();
+  if (event.code === 'KeyC') {
+    state.codexOpen = !state.codexOpen;
+    if (state.codexOpen) audio.click();
+  }
+  if (event.code === 'KeyM') {
+    const soundOn = toggleSetting(settings, 'sound', store);
+    audio.setMuted(soundOn === false);
+    if (soundOn) audio.click();
+  }
 });
 
 // The game under test, for scripted playtests and screenshots.

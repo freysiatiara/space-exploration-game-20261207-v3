@@ -2,6 +2,7 @@
 // started only after the player has pressed a key or clicked.
 export function makeAudio() {
   let ctx = null;
+  let muted = false;
   function ensure() {
     if (ctx) {
       if (ctx.state === 'suspended') ctx.resume();
@@ -16,6 +17,7 @@ export function makeAudio() {
     return ctx;
   }
   function beep(freq, seconds, type, gain) {
+    if (muted) return;
     const audio = ensure();
     if (!audio) return;
     const osc = audio.createOscillator();
@@ -30,6 +32,7 @@ export function makeAudio() {
   }
   return {
     unlock() { ensure(); },
+    setMuted(value) { muted = !!value; },
     click() { beep(660, 0.06, 'square', 0.04); },
     drill() { beep(110, 0.12, 'sawtooth', 0.03); },
     discovery() {
