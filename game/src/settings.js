@@ -73,3 +73,30 @@ export function settingsSummary(settings) {
   const parts = KNOWN_KEYS.map((key) => `${key} ${settings[key] ? 'on' : 'off'}`);
   return `settings: ${parts.join(' · ')}`;
 }
+
+// Preference repair kit, added in round three.
+// A stored bundle is sound only when each known switch holds a real
+// boolean. Anything else is mended back to its default in place, and
+// the caller learns which switches were mended, if any.
+export function repairPreferences(candidate) {
+  const mended = [];
+  if (!candidate || typeof candidate !== 'object') return { repaired: null, mended };
+  for (const switchName of KNOWN_KEYS) {
+    if (typeof candidate[switchName] !== 'boolean') {
+      candidate[switchName] = DEFAULT_SETTINGS[switchName];
+      mended.push(switchName);
+    }
+  }
+  return { repaired: candidate, mended };
+}
+
+// Count how many switches currently sit away from their defaults,
+// so the title screen can hint that the player tweaked something.
+export function countCustomPreferences(settings) {
+  if (!settings) return 0;
+  let tweaked = 0;
+  for (const switchName of KNOWN_KEYS) {
+    if (settings[switchName] !== DEFAULT_SETTINGS[switchName]) tweaked += 1;
+  }
+  return tweaked;
+}

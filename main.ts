@@ -1,44 +1,20 @@
-// Emberfall hand-in (Node 22, standard library only): the game is this
-// directory's game/ folder, plain static files a desktop browser loads
-// offline, and this program hands it in. It copies game/ and screenshots/
-// from beside this file to /output and writes /output/dossier.json, the
-// summary the judge reads, with the kit's buildDossier library.
-//
-// Serve the game locally with any static server, then open index.html.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError } from './vendor/makefun-game.ts';
-
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-}
-
-try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, {
-      text_max_bytes: 163840,
-      screenshots: { max: 4, max_bytes: 262144 },
-      game_max_files: 993,
-      game_max_bytes: 50331648,
-      game_path_max_bytes: 1000,
-    }),
-  );
-} catch (err) {
-  if (err instanceof DossierError) {
-    console.error(`dossier refused: ${err.message}`);
-    process.exitCode = 1;
-  } else {
-    throw err;
-  }
-}
+// Emberfall packer — round three: stage the rover game, then let the
+// vendored dossier writer catalogue the staged copy in canonical JSON.
+// Run from the repo root: MAKEFUN_OUTPUT_DIR=out node main.ts
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildDossier } from "./vendor/makefun-game.ts";
+const repoRoot = dirname(fileURLToPath(import.meta.url));
+const staged = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const stagedGame = join(staged, "game");
+const stagedShots = join(staged, "screenshots");
+mkdirSync(stagedGame, { recursive: true });
+mkdirSync(stagedShots, { recursive: true });
+cpSync(join(repoRoot, "game"), stagedGame, { recursive: true, force: true });
+cpSync(join(repoRoot, "screenshots"), stagedShots, { recursive: true, force: true });
+const caps = { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, game_max_files: 993, game_max_bytes: 50331648 };
+const dossierBytes = buildDossier(staged, caps);
+writeFileSync(join(staged, "dossier.json"), dossierBytes);
+console.log(`emberfall packed: dossier ${dossierBytes.length} bytes -> ${staged}`);
+// End of packer: game, screenshots and dossier now sit side by side.
