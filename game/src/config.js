@@ -73,3 +73,58 @@ export const PALETTE = {
   patchOchre: 'rgba(255, 200, 110, 0.08)',
   patchViolet: 'rgba(120, 90, 200, 0.09)',
 };
+
+
+// ---- Boot-verification helpers (read-only; no gameplay effect) ----
+
+// Bounds the verifier uses when it sanity-checks exported values.
+export const VERIFY_BOUNDS = {
+  minSites: 8,
+  maxSites: 8,
+  minPositive: 0,
+  maxProbability: 1,
+};
+
+// Clamp a number into [lo, hi]; non-numbers fall back to lo.
+export function clampNumber(value, lo, hi) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return lo;
+  if (value < lo) return lo;
+  if (value > hi) return hi;
+  return value;
+}
+
+// One-line, timestamped log format shared by boot diagnostics.
+export function formatLogLine(tag, message) {
+  const stamp = new Date().toISOString().slice(11, 19);
+  return `[${stamp}] [${tag}] ${message}`;
+}
+
+// Short human-readable description of any config value, for diagnostics.
+export function describeConfigValue(value) {
+  if (value === null || value === undefined) return 'empty';
+  if (typeof value === 'number') return `number ${value}`;
+  if (typeof value === 'string') return `text (${value.length} chars)`;
+  if (Array.isArray(value)) return `list (${value.length} items)`;
+  if (typeof value === 'object') return `record (${Object.keys(value).length} keys)`;
+  return typeof value;
+}
+
+// One-line summary of a live state snapshot; unknown shapes degrade to
+// a key list instead of throwing, so diagnostics never break the game.
+export function summarizeState(state) {
+  if (state === null || typeof state !== 'object') return 'state: none';
+  const parts = [];
+  for (const key of ['oxygen', 'cargo', 'science', 'sitesVisited', 'distance']) {
+    if (key in state) parts.push(`${key}=${state[key]}`);
+  }
+  if (parts.length === 0) parts.push(`keys=${Object.keys(state).join(',')}`);
+  return `state: ${parts.join(' ')}`;
+}
+
+// Format seconds as mm:ss for HUD-adjacent diagnostics.
+export function formatDuration(totalSeconds) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}

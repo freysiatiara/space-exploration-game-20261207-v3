@@ -171,3 +171,33 @@ if (shot) {
   refreshDerived();
   requestAnimationFrame(frame);
 }
+
+
+// ---- Boot verification hook (read-only; game flow untouched) ----
+import { runBootVerification, summarizeReport } from './verify.js';
+import { formatLogLine } from './config.js';
+
+// One-line human summary of a verification report, for diagnostics.
+export function formatBootSummary(report) {
+  return formatLogLine('verify', summarizeReport(report));
+}
+
+// Run the read-only checks after this module finishes evaluating, so
+// boot order and rendering are unaffected. Failures are advisory: the
+// report is stashed for debugging and the game keeps running as-is.
+queueMicrotask(() => {
+  let report = null;
+  try {
+    report = runBootVerification();
+  } catch (error) {
+    report = { version: 0, ok: false, checks: [], failures: ['verify:threw'], error: String(error) };
+  }
+  try {
+    window.__emberfallVerify = report;
+  } catch (_) {
+    // Non-browser runtimes have no window; the report is simply dropped.
+  }
+  if (!report.ok) {
+    console.warn(formatBootSummary(report));
+  }
+});
